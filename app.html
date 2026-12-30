@@ -70,7 +70,22 @@
   .quick button.primary { border-color: transparent; box-shadow: none; }
   .quick button.primary:hover { transform: none; }
 
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; padding: 18px 28px 48px; align-items: start; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 18px 28px 48px; align-items: start; }
+  /* 1.7.8: the schedule has the whole width. Schedules, Week templates and Settings are three buttons at the top; each opens its
+     box as a panel at the right edge (one at a time), and the same button, Close or Esc puts it away. On a wide window the page
+     makes room for the panel, so the schedule is never covered. */
+  aside#sideBar { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 94vw); z-index: 40; overflow-y: auto; padding: 12px 16px 28px; background: var(--paper); border-left: 2px solid var(--ink); box-shadow: -10px 0 26px rgba(43, 31, 58, .2); display: none; }
+  body.panelOpen aside#sideBar { display: block; }
+  aside#sideBar > .card { display: none; margin-bottom: 0; }
+  aside#sideBar > .card.show { display: block; }
+  aside#sideBar .panelHead { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+  @media (min-width: 900px) { body.panelOpen .top, body.panelOpen .quick, body.panelOpen main { margin-right: 440px; } }
+  .top .actions .panelBtns { display: flex; gap: 8px; flex-wrap: wrap; padding-left: 10px; border-left: 2px solid var(--line); }
+  .top .actions .panelBtns button.on { background: var(--mustard); }
+  /* 1.7.8: the names stay in sight while the days scroll: the table scrolls inside its own box, which is never taller than the window */
+  #gridCard .wrap { max-height: calc(100vh - 150px); min-height: 260px; overflow: auto; padding-top: 0; }
+  table.week thead th { position: sticky; top: 0; z-index: 2; background: var(--card); box-shadow: 0 0 0 5px var(--card); }
+  table.week thead th:first-child { z-index: 3; }
   @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
   main.wide { grid-template-columns: 1fr; }
   .card { background: var(--card); border: 2px solid var(--ink); border-radius: 22px 14px 20px 12px; box-shadow: var(--cut); margin-bottom: 20px; overflow: hidden; }
@@ -286,7 +301,9 @@
     .card, .card:nth-child(even) { box-shadow: none; margin: 0; border: none; border-radius: 0; overflow: visible; position: static; }
     .card > h2 { display: none; }
     .print-only { display: block; font: 800 17pt var(--serif); padding: 0 0 5pt; color: #000; }
-    .wrap { overflow: visible; padding: 0; }
+    .wrap, #gridCard .wrap { overflow: visible; padding: 0; max-height: none; min-height: 0; }
+    table.week thead th { position: static; box-shadow: none; }
+    body.panelOpen .top, body.panelOpen .quick, body.panelOpen main { margin-right: 0; }
     table.week { width: 100%; table-layout: fixed; border-spacing: 0; border-collapse: collapse; }
     table.week th, table.week td { border: 1.5px solid #000 !important; padding: 3pt 2pt !important; color: #000 !important; background: #fff !important; position: static !important; border-radius: 0 !important; box-shadow: none !important; }
     table.week th:first-child { width: 62pt; } table.week th:last-child, table.week td.status { display: none !important; }
@@ -313,12 +330,17 @@
 
 <div class="top">
   <h1>ETC Schedule Maker<svg class="stroke" viewBox="0 0 300 12" preserveAspectRatio="none"><path d="M2 8 C 60 2, 120 11, 180 6 S 260 3, 298 7" fill="none" stroke="#e5643f" stroke-width="5" stroke-linecap="round"/></svg></h1>
-  <span class="ver" title="Program version">v1.7.7</span>
+  <span class="ver" title="Program version">v1.7.8</span>
   <span class="tag">thin openings, thin closings &amp; long weeks, caught before they happen</span>
   <div class="actions" id="topActions">
     <button id="autoBtn" class="primary">✨ Auto-complete</button>
     <button id="printBtn">🖨 Print</button>
     <button id="addEmp">+ Person</button>
+    <span class="panelBtns" id="panelBtns">
+      <button class="small" data-panel="0" title="Open, save and keep copies of the calendar">📂 Schedules</button>
+      <button class="small" data-panel="1" title="Week templates and the usual week">🗂 Week templates</button>
+      <button class="small" data-panel="2" title="Rules, store hours and shift shortcuts">⚙ Settings</button>
+    </span>
     <button id="updBtn" class="small ghost" title="Look on GitHub for a newer version and switch to it without closing">↻ Check for update</button>
   </div>
   <div class="file" id="fileLine"></div>
@@ -419,6 +441,7 @@
   </section>
 
   <aside id="sideBar">
+    <div class="panelHead"><button class="small ghost" id="panelClose">✕ Close</button></div>
     <div class="card">
       <h2>Schedules</h2>
       <div class="body">
@@ -499,7 +522,7 @@
 <script>
 (function () {
   'use strict';
-  const APP_VERSION = '1.7.7';
+  const APP_VERSION = '1.7.8';
   const LS_STATE = 'schedchk.state.v4', LS_VERS = 'schedchk.versions.v4';
   const OLD_VERS = ['schedchk.versions.v3', 'schedchk.versions.v2'];
   const DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -555,7 +578,7 @@
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
   let fileHandle = null, fileName = '', dirty = false, mode = 'start', selDay = null;
-  function renderFileLine() { $('#fileLine').innerHTML = (fileName ? `Editing <b>${esc(fileName)}</b>${dirty ? ' · unsaved changes' : ' · saved'}` : `Saved on this computer automatically. Use <b>Save</b> in the Schedules box to also keep a file.`); }
+  function renderFileLine() { $('#fileLine').innerHTML = (fileName ? `Editing <b>${esc(fileName)}</b>${dirty ? ' · unsaved changes' : ' · saved'}` : `Saved on this computer automatically. Use <b>Save</b> under the <b>Schedules</b> button to also keep a file.`); }
   function saveState() { store(LS_STATE, S); if (!dirty) { dirty = true; renderFileLine(); } }
 
   // ---------- shift parsing ----------
@@ -857,6 +880,19 @@
     ul.innerHTML = vers.slice().reverse().map((v) => { const dt = new Date(v.savedAt); return `<li><div class="vname"><b title="${esc(v.name)}">${esc(v.name)}</b><small>${dt.toLocaleDateString()} ${dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</small></div><button class="small" data-load="${v.id}">Open</button><button class="x" data-delver="${v.id}" title="Delete">×</button></li>`; }).join('');
   }
 
+  // 1.7.8: the three boxes that used to stand at the right are panels now. showPanel(i) opens box i (0 Schedules, 1 Week templates,
+  // 2 Settings), the same i again or -1 puts it away. Which one is open is not saved: the program always starts with the schedule alone.
+  let panelAt = -1;
+  function showPanel(i) {
+    panelAt = i === panelAt ? -1 : i;
+    document.querySelectorAll('#sideBar > .card').forEach((c, n) => c.classList.toggle('show', n === panelAt));
+    document.querySelectorAll('#panelBtns button').forEach((b) => b.classList.toggle('on', +b.dataset.panel === panelAt));
+    document.body.classList.toggle('panelOpen', panelAt >= 0);
+    if (panelAt >= 0) $('#sideBar').scrollTop = 0;
+  }
+  $('#panelBtns').addEventListener('click', (e) => { const b = e.target.closest('button[data-panel]'); if (b) showPanel(+b.dataset.panel); });
+  $('#panelClose').addEventListener('click', () => showPanel(-1));
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && panelAt >= 0 && !$('#modalHost').innerHTML) showPanel(-1); });
   // ---------- render: modes ----------
   function setMode(m) {
     mode = m;
@@ -866,7 +902,7 @@
     $('#gridCard').hidden = m !== 'two'; $('#probCard').hidden = m !== 'two'; if (m !== 'two') $('#dayPanel').hidden = true;
     $('#yearCard').hidden = m !== 'year';
     $('#mainArea').classList.toggle('wide', m === 'year');
-    $('#sideBar').hidden = m === 'year';
+    $('#sideBar').hidden = m === 'year'; $('#panelBtns').hidden = m !== 'two'; if (m !== 'two') showPanel(-1);
     ['autoBtn', 'printBtn'].forEach((id) => { $('#' + id).hidden = m !== 'two'; });
     if (m === 'two') { renderRange(); }
     if (m === 'year') renderYear();
