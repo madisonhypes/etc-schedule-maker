@@ -265,6 +265,16 @@
   .legend input.s { width: 150px; padding: 5px 8px; }
   .hrsgrid { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 8px; align-items: center; font-size: 17px; }
   .hrsgrid input[type=time] { padding: 5px 6px; width: 100%; font-size: 16px; }
+  /* store hours by season (winter hours, summer hours, ...) */
+  .seasons { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .seasons button.sea { padding: 5px 14px; font-size: 15px; border-radius: 999px; box-shadow: none; background: var(--soft); border-color: var(--line); color: var(--muted); }
+  .seasons button.sea.on { background: var(--mustard-lt); color: var(--mustard-ink); border-color: var(--mustard); }
+  .seasonrow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 8px 0; font-size: 17px; }
+  .seasonrow input[type=text] { width: 190px; padding: 5px 8px; }
+  .seasonrow select { padding: 5px 6px; font-size: 16px; }
+  .seasonnote { color: var(--muted); font-size: 15px; margin: 4px 0 10px; }
+  .seasonnote.warn { color: var(--coral-ink); font-weight: 700; }
+  table.week td.date small.sea { color: var(--mustard-ink); text-transform: none; letter-spacing: 0; font-size: 12px; margin-top: 3px; }
   #verList { list-style: none; margin: 0; padding: 0; max-height: 38vh; overflow: auto; }
   #verList li { padding: 10px 2px; font-size: 17px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; }
   #verList li:last-child { border-bottom: none; }
@@ -330,7 +340,7 @@
 
 <div class="top">
   <h1>ETC Schedule Maker<svg class="stroke" viewBox="0 0 300 12" preserveAspectRatio="none"><path d="M2 8 C 60 2, 120 11, 180 6 S 260 3, 298 7" fill="none" stroke="#e5643f" stroke-width="5" stroke-linecap="round"/></svg></h1>
-  <span class="ver" title="Program version">v1.7.8</span>
+  <span class="ver" title="Program version">v1.7.9</span>
   <span class="tag">thin openings, thin closings &amp; long weeks, caught before they happen</span>
   <div class="actions" id="topActions">
     <button id="autoBtn" class="primary">✨ Auto-complete</button>
@@ -506,7 +516,7 @@
       </details>
       <details>
         <summary>Store hours</summary>
-        <div class="body"><div class="hrsgrid" id="hours"></div><p class="hint">Only open hours are checked. The closing window runs until that day's closing time.</p></div>
+        <div class="body"><div id="hours"></div><p class="hint">Each season has its own open and close times and the dates it applies, the same every year. The season set to <b>the rest of the year</b> covers every day no other season does. Under each date in the schedule you can see which season that day uses. Only open hours are checked; the closing window runs until that day's closing time.</p></div>
       </details>
       <details>
         <summary>Shift shortcuts</summary>
@@ -522,7 +532,7 @@
 <script>
 (function () {
   'use strict';
-  const APP_VERSION = '1.7.8';
+  const APP_VERSION = '1.7.9';
   const LS_STATE = 'schedchk.state.v4', LS_VERS = 'schedchk.versions.v4';
   const OLD_VERS = ['schedchk.versions.v3', 'schedchk.versions.v2'];
   const DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -530,7 +540,7 @@
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const MONL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const TYPES = { owner: 'Owner', manager: 'Manager', full: 'Full time', part: 'Part time' };
-  const VIEW_LEN = 14, YEAR_LEN = 365, STATE_V = 9;
+  const VIEW_LEN = 14, YEAR_LEN = 365, STATE_V = 10;
   const SHOW_DAY_VIEW = false;   // hour-by-hour panel: hidden for now (set true to bring it back)
 
   // ---------- date helpers ----------
@@ -547,6 +557,8 @@
   // ---------- starting data for a brand-new computer only; the user's own usual week replaces it as soon as they set one ----------
   function defaultRules() { return { openEnd: '14:00', openMin: 2, closeStart: '18:00', closeMin: 3, midMin: 0, maxDay: 8, maxWeek: 40, ptMaxDay: 5, lunch: 60 }; }
   function defaultHours() { const h = {}; for (let d = 0; d < 7; d++) h[d] = { open: '09:00', close: d === 0 ? '18:00' : '20:10' }; return h; }
+  // two seasons to start with, both on the same times: the owner changes the summer times and dates
+  function defaultSeasons(hours) { const copy = () => JSON.parse(JSON.stringify(hours)); return [{ id: 's1', name: 'Winter hours', from: '', to: '', hours: copy() }, { id: 's2', name: 'Summer hours', from: '05-01', to: '09-30', hours: copy() }]; }
   function defaultPresets() { return [{ key: 'O', label: 'Open', shift: '9-6PM' }, { key: 'M', label: 'Middle', shift: '10-7PM' }, { key: 'C', label: 'Close', shift: '11:10-8:10PM' }, { key: 'A', label: 'Short open', shift: '9-2PM' }, { key: 'P', label: 'Short close', shift: '3:10PM-8:10PM' }]; }
   function seed() {
     const names = ['Drea', 'Jenny', 'Wendy', 'Kali', 'Dani', 'Brittni', 'Ivan', 'Omar'];
@@ -555,7 +567,8 @@
     const O = '9-6PM', C = '11:10-8:10PM', D = '8:30-8:10PM';
     const rows = { 3: [D, O, O, O, '', C, C, ''], 4: [D, O, O, O, C, '', C, ''], 5: [D, O, O, '', O, C, C, C], 6: ['', '', O, '', O, C, C, C], 0: ['', '', '', O, O, '12PM-5PM', '', O], 1: [D, O, '', O, O, '', '', C], 2: [D, O, O, O, '', C, C, ''] };
     const usual = {}; Object.keys(rows).forEach((d) => { const c = {}; rows[d].forEach((v, i) => { if (v) c[employees[i].id] = v; }); usual[d] = c; });
-    return { v: STATE_V, slot: 10, rules: defaultRules(), hours: defaultHours(), presets: defaultPresets(), employees, usual, templates: [{ id: 't1', name: 'Usual week', cells: JSON.parse(JSON.stringify(usual)) }], days: {}, weekStart: 3, view: { start: startOfWeek(TODAY, 3) } };
+    const hrs0 = defaultHours();
+    return { v: STATE_V, slot: 10, rules: defaultRules(), hours: hrs0, seasons: defaultSeasons(hrs0), presets: defaultPresets(), employees, usual, templates: [{ id: 't1', name: 'Usual week', cells: JSON.parse(JSON.stringify(usual)) }], days: {}, weekStart: 3, view: { start: startOfWeek(TODAY, 3) } };
   }
 
   // ---------- state ----------
@@ -571,7 +584,14 @@
   const canon = (p) => fmtC(p.start) + '-' + fmtC(p.end);
   const hrs = (m) => { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h + (r ? 'h ' + String(r).padStart(2, '0') + 'm' : 'h'); };
   const R = () => S.rules;
-  const hoursOf = (d) => S.hours[d] || { open: '09:00', close: '20:10' };
+  // store hours by season: a day takes the first season whose dates (month-day, every year) contain it, else the rest-of-the-year season
+  const mmdd = (day) => day.slice(5);
+  const inSeason = (s, day) => { if (!s.from || !s.to) return false; const x = mmdd(day); return s.from <= s.to ? (x >= s.from && x <= s.to) : (x >= s.from || x <= s.to); };
+  const restSeason = () => S.seasons.find((s) => !s.from || !s.to) || S.seasons[0];
+  const seasonFor = (day) => S.seasons.find((s) => inSeason(s, day)) || restSeason();
+  const hoursFor = (day) => seasonFor(day).hours[dow(day)] || { open: '09:00', close: '20:10' };
+  const syncHours = () => { S.hours = restSeason().hours; };   // older versions and saved files still read S.hours
+  const hoursText = (h) => { const o = toMin(h.open), c = toMin(h.close); return o != null && c != null ? fmt(o) + '–' + fmt(c) : 'hours not set'; };
   const counted = (e) => e.type !== 'manager';           // on the floor for staffing
   const limited = (e) => e.type === 'full' || e.type === 'part';  // hour rules apply
   const wkStart = (s) => startOfWeek(s, S.weekStart);
@@ -608,6 +628,10 @@
     if (!st.days && !(st.weeks && st.weeks.length)) return seed();
     st.rules = Object.assign(defaultRules(), st.rules || {});
     if (!st.hours) st.hours = defaultHours();
+    // v10: store hours by season; the hours already set become the "rest of the year" (winter) ones
+    if (!st.seasons || !st.seasons.length) st.seasons = defaultSeasons(st.hours);
+    st.seasons.forEach((s, i) => { if (!s.id) s.id = 's' + (i + 1); if (!s.name) s.name = 'Season ' + (i + 1); if (!s.hours) s.hours = defaultHours(); s.from = s.from || ''; s.to = s.to || ''; });
+    st.hours = (st.seasons.find((s) => !s.from || !s.to) || st.seasons[0]).hours;
     if (!st.presets || !st.presets.length) st.presets = defaultPresets();
     st.employees.forEach((e) => { if (!e.type) e.type = e.counts === false ? 'manager' : 'full'; delete e.counts; });
     if (!st.slot) st.slot = 10;
@@ -638,7 +662,7 @@
     }
     Object.keys(st.days).forEach((k) => { const d = st.days[k]; d.s = d.s || {}; d.ot = d.ot || {}; d.off = d.off || {}; d.so = d.so || {}; });
     if (!st.templates) st.templates = [{ id: 't1', name: 'Usual week', cells: JSON.parse(JSON.stringify(st.usual)) }];
-    if (st.v < 9) st.v = 9;
+    if (st.v < 10) st.v = 10;
     if (!st.view || !st.view.start) st.view = { start: startOfWeek(TODAY, st.weekStart) };
     // tidy every shift into the house style (AM blank, PM marked)
     const tidy = (cells) => Object.keys(cells).forEach((id) => { const p = parseShiftWith(cells[id], st.presets); if (p && !p.error) cells[id] = canon(p); });
@@ -667,8 +691,8 @@
   const viewEnd = () => addDays(S.view.start, VIEW_LEN - 1);
 
   // ---------- checking ----------
-  function windowsFor(d) {
-    const o = toMin(hoursOf(d).open), c = toMin(hoursOf(d).close), r = R();
+  function windowsFor(day) {
+    const hh = hoursFor(day), o = toMin(hh.open), c = toMin(hh.close), r = R();
     if (o == null || c == null || c <= o) return null;
     const oe = Math.min(c, Math.max(o, toMin(r.openEnd))), cs = Math.max(o, Math.min(c, toMin(r.closeStart)));
     return [{ name: 'opening', start: o, end: oe, min: r.openMin }, { name: 'midday', start: oe, end: Math.max(oe, cs), min: r.midMin }, { name: 'closing', start: Math.max(oe, cs), end: c, min: r.closeMin }].filter((w) => w.end > w.start);
@@ -680,8 +704,8 @@
     return { shifts, unknown, count };
   }
   function dayProblems(day) {
-    const cells = cellsOf(day), info = dayInfo(cells), probs = [], d = dow(day), wins = windowsFor(d), r = R();
-    if (!wins) { probs.push({ type: 'warn', text: 'Store hours for ' + DOWL[d] + ' are not set properly' }); return { info, probs, cells }; }
+    const cells = cellsOf(day), info = dayInfo(cells), probs = [], d = dow(day), wins = windowsFor(day), r = R();
+    if (!wins) { probs.push({ type: 'warn', text: 'Store hours for ' + DOWL[d] + ' (' + seasonFor(day).name + ') are not set properly' }); return { info, probs, cells }; }
     wins.forEach((w) => {
       if (!w.min) return; let cur = null;
       for (let t = w.start; t < w.end; t += S.slot) {
@@ -728,7 +752,7 @@
     const r = R(), slot = S.slot, n = dates.length;
     const emps = S.employees.filter(limited);          // only full- and part-timers get moved; owners and managers stay as typed
     const fixedCount = dates.map((day) => { const cells = cellsOf(day), sh = {}; S.employees.forEach((e) => { if (!limited(e) && counted(e)) sh[e.id] = parseShift(cells[e.id]); }); return (t) => Object.keys(sh).reduce((k, id) => { const p = sh[id]; return k + (p && !p.error && t >= p.start && t < p.end ? 1 : 0); }, 0); });
-    const wins = dates.map((dt) => windowsFor(dow(dt)) || []);
+    const wins = dates.map((dt) => windowsFor(dt) || []);
     const cands = [];
     const addC = (txt) => { const p = parseShift(txt, 1); if (p && !p.error && !cands.some((c) => sameShift(c.p, p))) cands.push({ txt: canon(p), p }); };
     S.presets.forEach((p) => addC(p.shift));
@@ -806,9 +830,28 @@
       <p class="hint"><b>Owner</b> counts on the floor with no hour limits. <b>Manager</b> is shown but never counted. <b>Full time</b> and <b>Part time</b> get the hour rules. An OT check on a cell approves overtime for that person that day: no daily limit, and the hours over ${r.maxDay} that day don't count toward the week.</p>`;
     $('#rules select[data-r=slot]').value = S.slot; $('#weekStartSel').value = S.weekStart;
   }
+  let selSeason = null;
+  const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  function curSeason() { return S.seasons.find((s) => s.id === selSeason) || S.seasons[0]; }
   function renderHours() {
-    $('#hours').innerHTML = '<span></span><b style="font-size:12px;color:var(--muted)">Open</b><b style="font-size:12px;color:var(--muted)">Close</b>' + [1, 2, 3, 4, 5, 6, 0].map((d) => `<b>${DOWL[d].slice(0, 3)}</b><input type="time" data-h="${d}" data-f="open" value="${hoursOf(d).open}"><input type="time" data-h="${d}" data-f="close" value="${hoursOf(d).close}">`).join('');
+    const s = curSeason(); selSeason = s.id;
+    const dated = !!(s.from && s.to), rest = restSeason();
+    const mdSel = (f, v) => { const [m, d] = (v || '05-01').split('-').map(Number); return `<select data-sf="${f}m" title="Month">${MONL.map((n, i) => `<option value="${i + 1}" ${i + 1 === m ? 'selected' : ''}>${n}</option>`).join('')}</select><select data-sf="${f}d" title="Day">${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === d ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>`; };
+    const dayOf = (h) => h || { open: '', close: '' };
+    const others = S.seasons.filter((x) => x.id !== s.id);
+    // warn when two seasons cover the same dates (the earlier one in the list wins) or nothing covers the rest of the year
+    const earlier = S.seasons.slice(0, S.seasons.indexOf(s)); let clash = null;
+    if (dated) for (let i = 0; i < 366 && !clash; i++) { const day = addDays('2024-01-01', i); if (inSeason(s, day)) clash = earlier.find((x) => inSeason(x, day)) || null; }
+    const noRest = !S.seasons.some((x) => !x.from || !x.to);
+    const warn = (clash ? `<p class="seasonnote warn">⚠ ${esc(clash.name)} also covers some of these dates and comes first, so it wins on those days. Change one of the two.</p>` : '') + (noRest ? `<p class="seasonnote warn">⚠ No season is set to the rest of the year, so days outside every season's dates use ${esc(S.seasons[0].name)}.</p>` : '');
+    $('#hours').innerHTML = `<div class="seasons">${S.seasons.map((x) => `<button class="small sea ${x.id === s.id ? 'on' : ''}" data-season="${x.id}" title="${x.from && x.to ? 'Every year ' + esc(x.from) + ' to ' + esc(x.to) : 'The rest of the year'}">${esc(x.name)}</button>`).join('')}<button class="small ghost" id="addSeason" title="Add another set of store hours for another time of year">+ Add a season</button></div>
+      <div class="seasonrow">Name <input type="text" data-sf="name" value="${esc(s.name)}" title="What this season is called"></div>
+      <div class="seasonrow">Applies <select data-sf="mode"><option value="rest" ${dated ? '' : 'selected'}>the rest of the year</option><option value="dates" ${dated ? 'selected' : ''}>every year, between these dates</option></select>${dated ? ` from ${mdSel('from', s.from)} to ${mdSel('to', s.to)}` : ''}</div>
+      <p class="seasonnote">${dated ? `${esc(s.name)} runs every year from ${esc(mdLabel(s.from))} through ${esc(mdLabel(s.to))}${s.from > s.to ? ' (over New Year)' : ''}.` : (rest === s ? `${esc(s.name)} covers every day no other season does.` : `Another season already covers the rest of the year, so this one is not used — give it dates.`)}</p>${warn}
+      <div class="hrsgrid"><span></span><b style="font-size:12px;color:var(--muted)">Open</b><b style="font-size:12px;color:var(--muted)">Close</b>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<b>${DOWL[d].slice(0, 3)}</b><input type="time" data-h="${d}" data-f="open" value="${esc(dayOf(s.hours[d]).open)}"><input type="time" data-h="${d}" data-f="close" value="${esc(dayOf(s.hours[d]).close)}">`).join('')}</div>
+      <div class="row" style="margin:12px 0 0">${others.map((x) => `<button class="small" data-copyfrom="${x.id}" title="Put ${esc(x.name)}'s open and close times into ${esc(s.name)}">Copy times from ${esc(x.name)}</button>`).join('')}${S.seasons.length > 1 ? `<button class="small ghost" id="delSeason" title="Remove this season; its dates go back to the rest-of-the-year hours">Remove ${esc(s.name)}</button>` : ''}</div>`;
   }
+  function mdLabel(v) { const [m, d] = (v || '').split('-').map(Number); return m && d ? MONL[m - 1] + ' ' + d : '?'; }
   const PCOL = ['sky', 'plum-lt', 'coral-lt', 'mint', 'mustard-lt'];
   function renderLegend() {
     $('#legend').innerHTML = S.presets.map((p, i) => `<div class="p"><input class="k" data-p="${i}" data-f="key" value="${esc(p.key)}" maxlength="3" title="Letter to type" style="background:var(--${PCOL[i % 5]})"><input class="l" data-p="${i}" data-f="label" value="${esc(p.label)}" title="Name"><input class="s" data-p="${i}" data-f="shift" value="${esc(p.shift)}" title="Times"><button class="x" data-delp="${i}" title="Remove">×</button></div>`).join('') + '<div><button class="small ghost" id="addPreset">+ shortcut</button></div>';
@@ -946,7 +989,8 @@
     dates.forEach((day, di) => {
       const d = dow(day), { info, probs } = RP.byDay[day];
       const first = di > 0 && wkStart(day) === day;
-      h += `<tr class="${selDay === day ? 'sel' : ''} ${day === TODAY ? 'today' : ''} ${first ? 'wkfirst' : ''}" data-day="${day}"><td class="date"><small>${DOWL[d]}</small>${md(day)}</td>`;
+      const sea = S.seasons.length > 1 ? `<small class="sea" title="Store hours this day: ${esc(hoursText(hoursFor(day)))}">${esc(seasonFor(day).name)}</small>` : '';
+      h += `<tr class="${selDay === day ? 'sel' : ''} ${day === TODAY ? 'today' : ''} ${first ? 'wkfirst' : ''}" data-day="${day}"><td class="date"><small>${DOWL[d]}</small>${md(day)}${sea}</td>`;
       S.employees.forEach((e) => {
         const txt = cellText(day, e.id), p = info.shifts[e.id], bad = probs.some((x) => (x.type === 'hours' || x.type === 'low') && x.id === e.id), off = isOff(day, e.id), ot = isOT(day, e.id), so = isSO(day, e.id);
         const cls = p ? (p.error ? 'unread' : presetClass(p)) : '';
@@ -969,10 +1013,10 @@
   function renderDay() {
     const panel = $('#dayPanel');
     if (!SHOW_DAY_VIEW || !selDay || mode !== 'two') { panel.hidden = true; return; }
-    const day = selDay, d = dow(day), { info, probs, cells } = dayProblems(day), wins = windowsFor(d) || [];
+    const day = selDay, d = dow(day), { info, probs, cells } = dayProblems(day), wins = windowsFor(day) || [];
     panel.hidden = false;
     $('#dayTitle').textContent = longDate(day) + ' — hour by hour';
-    let lo = toMin(hoursOf(d).open), hi = toMin(hoursOf(d).close);
+    let lo = toMin(hoursFor(day).open), hi = toMin(hoursFor(day).close);
     S.employees.forEach((e) => { const p = info.shifts[e.id]; if (p && !p.error) { lo = Math.min(lo, p.start); hi = Math.max(hi, p.end); } });
     lo = Math.max(0, Math.floor(lo / 60) * 60 - 30); hi = Math.min(24 * 60, Math.ceil(hi / 60) * 60 + 30);
     const step = Math.max(S.slot, 15);
@@ -1033,7 +1077,35 @@
     if (el.id === 'weekStartSel') { S.weekStart = +el.value; S.view.start = wkStart(S.view.start); renderStart(); renderRange(); return; }
     if (!el.dataset.r) return; if (el.dataset.r === 'slot') S.slot = +el.value; else R()[el.dataset.r] = el.type === 'number' ? Math.max(0, +el.value || 0) : el.value; renderRules(); renderRange();
   });
-  $('#hours').addEventListener('change', (e) => { const el = e.target; if (el.dataset.h == null) return; S.hours[el.dataset.h] = S.hours[el.dataset.h] || {}; S.hours[el.dataset.h][el.dataset.f] = el.value; renderRange(); });
+  $('#hours').addEventListener('change', (e) => {
+    const el = e.target, s = curSeason();
+    if (el.dataset.h != null) { s.hours[el.dataset.h] = s.hours[el.dataset.h] || {}; s.hours[el.dataset.h][el.dataset.f] = el.value; syncHours(); renderRange(); return; }
+    const f = el.dataset.sf; if (!f) return;
+    if (f === 'name') s.name = el.value.trim() || 'Season';
+    else if (f === 'mode') { if (el.value === 'dates') { if (!s.from || !s.to) { s.from = s.from || '05-01'; s.to = s.to || '09-30'; } } else { s.from = ''; s.to = ''; } }
+    else {   // fromm / fromd / tom / tod: month or day of the from or to date
+      const pad = (n) => String(n).padStart(2, '0'), isFrom = f[0] === 'f';
+      let [m, d] = ((isFrom ? s.from : s.to) || '05-01').split('-').map(Number);
+      if (f.endsWith('m')) m = +el.value; else d = +el.value;
+      d = Math.min(d, MONTH_DAYS[m - 1]);
+      if (isFrom) s.from = pad(m) + '-' + pad(d); else s.to = pad(m) + '-' + pad(d);
+    }
+    syncHours(); renderHours(); renderRange();
+  });
+  $('#hours').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const s = curSeason();
+    if (b.dataset.season) { selSeason = b.dataset.season; renderHours(); return; }
+    if (b.id === 'addSeason') {
+      const name = prompt('Name for the new season (for example Summer hours):', S.seasons.some((x) => /summer/i.test(x.name)) ? 'Holiday hours' : 'Summer hours'); if (!name) return;
+      const n = { id: 's' + Date.now(), name: name.trim(), from: '05-01', to: '09-30', hours: JSON.parse(JSON.stringify(s.hours)) };
+      S.seasons.push(n); selSeason = n.id; syncHours(); renderHours(); renderRange(); toast('Added ' + n.name + ' with ' + s.name + "'s times — now set its dates and times"); return;
+    }
+    if (b.dataset.copyfrom) { const o = S.seasons.find((x) => x.id === b.dataset.copyfrom); if (!o) return; s.hours = JSON.parse(JSON.stringify(o.hours)); syncHours(); renderHours(); renderRange(); toast('Copied the times from ' + o.name + ' into ' + s.name); return; }
+    if (b.id === 'delSeason') {
+      if (S.seasons.length <= 1 || !confirm('Remove ' + s.name + '? The days it covered will use the rest-of-the-year hours.')) return;
+      S.seasons = S.seasons.filter((x) => x.id !== s.id); selSeason = null; syncHours(); renderHours(); renderRange(); toast('Removed ' + s.name);
+    }
+  });
   $('#legend').addEventListener('input', (e) => { const el = e.target; if (el.dataset.p == null) return; S.presets[+el.dataset.p][el.dataset.f] = el.value; renderGrid(); renderProblems(); renderDay(); saveState(); });
   $('#legend').addEventListener('change', (e) => { const el = e.target; if (el.dataset.p == null || el.dataset.f !== 'shift') return; const p = parseShift(el.value, 1); if (p && !p.error) { S.presets[+el.dataset.p].shift = canon(p); renderLegend(); renderRange(); } });
   $('#legend').addEventListener('click', (e) => {
