@@ -212,3 +212,8 @@ buttons, so a bad conversion can always be undone.
   schedule: the season's name. Saved data: version 10 — the hours you had become "Winter hours" (rest of the year)
   and a "Summer hours" copy May 1 – Sep 30 on the same times, so nothing changes until you edit the summer times.
   A copy of the old data is kept under Schedules → Backups, as with every update.
+
+
+1.7.10 (2026-12-30)  THE OPEN WINDOW SHOWS THE CALENDAR ICON
+  The calendar icon (icon.ico) is kept inside app.html as the page icon, so the open window and its taskbar button
+  show the same calendar as the launcher shortcut instead of the browser's generic icon. No change to saved data.
