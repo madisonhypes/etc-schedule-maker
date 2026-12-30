@@ -19,7 +19,15 @@ bundled = scriptDir & "\app.html"
 ' working copy lives in LocalAppData so updates never touch the install folder
 support = shell.ExpandEnvironmentStrings("%LocalAppData%") & "\ETCScheduleMaker"
 If Not fso.FolderExists(support) Then fso.CreateFolder support
-live = support & "\app.html"
+' The working copy is named schedule.html, NOT app.html: Chrome names an app window by the start and end of its file
+' path, so ...ETCScheduleMaker/app.html and ...ETCFlyerMaker/app.html looked like ONE app to the Windows taskbar and the
+' Schedule Maker opened under the Flyer Maker's button. (Older launchers made app.html: moved over once, below.)
+live = support & "\schedule.html"
+If fso.FileExists(support & "\app.html") Then
+  On Error Resume Next
+  If Not fso.FileExists(live) Then fso.MoveFile support & "\app.html", live Else fso.DeleteFile support & "\app.html", True
+  On Error GoTo 0
+End If
 
 ' create a pinnable Desktop shortcut once (so it can be pinned to the Windows taskbar)
 EnsurePinnableShortcut
