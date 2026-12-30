@@ -141,10 +141,16 @@ and send the file if another PC needs the same one.
 HOW TO SHIP AN UPDATE  (owner only)
 ────────────────────────────────────────────────────────────
 
-1. Edit app.template.html (or have Claude do it), then run:  python build.py
-2. Bump the number in version.txt (e.g. 1.0.0 → 1.0.1) and build again.
-3. Upload app.html AND version.txt to the GitHub repo
-   (madisonhypes/etc-schedule-maker). Every computer picks it up on the
+1. Edit app.html directly (or have Claude do it). app.template.html and
+   build.py are old and no longer used.
+2. Bump the version in three places together: APP_VERSION in app.html, the
+   v1.x.x badge in the page, and version.txt (e.g. 1.7.8 → 1.7.9).
+3. Upload to GitHub right away, so GitHub is always the newest:
+     powershell -ExecutionPolicy Bypass -File dev-tools\upload-to-github.ps1
+   (run from the folder above this one). It sends only the files that
+   changed, app.html first and version.txt last, refuses to upload if the
+   version was not bumped or GitHub already has a higher one, and refreshes
+   this PC's launcher copy. Every computer picks the new version up on its
    next launch. The version badge at the top-left shows which one is running.
 
 
@@ -180,3 +186,10 @@ Safety net: before migrate() converts anything, the untouched old data is
 copied to schedchk.backups (last three kept). They appear in the app under
 Schedules → "Safety copies from before updates" with Restore and Download
 buttons, so a bad conversion can always be undone.
+
+
+1.7.8 (2026-12-30)  THE SCHEDULE HAS THE WHOLE WIDTH; SCHEDULES, WEEK TEMPLATES AND SETTINGS ARE BUTTONS
+  The three boxes that stood at the right are opened with three buttons at the top (one panel at a time, at the right
+  edge; the same button, Close or Esc puts it away; showPanel() in the code). The names stay in sight while the days
+  scroll: the table scrolls inside its own box. No change to saved data. app.html is edited directly now; the template
+  and build.py are out of date.
