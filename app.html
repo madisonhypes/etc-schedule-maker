@@ -321,14 +321,15 @@
     table.week th:first-child { width: 62pt; } table.week th:last-child, table.week td.status { display: none !important; }
     table.week thead th { height: 30pt; }
     table.week th.emp input.nm { font: 800 14pt var(--serif); padding: 0; border: none; background: #fff; color: #000; width: 100%; text-align: center; }
-    table.week td { height: 37pt; }
+    table.week td { height: 36pt; }   /* 14 day rows + the names row fit one landscape letter sheet */
+    table.week td.date small.sea { display: none !important; }   /* the season name under the date would make the rows too tall for the sheet */
     table.week td.shift { position: relative !important; }
     table.week td.date { font: 800 13pt var(--serif); padding-left: 4pt !important; }
     table.week td.date small { font: 800 8pt var(--sans); color: #000; letter-spacing: .5px; }
     table.week tr.today td.date { color: #000; text-decoration: underline; }
     table.week tr.wkfirst td { border-top: 4px double #000 !important; }
     /* cell type scales with how many people are on the page: 8 people = 13pt, capped at 14.5pt */
-    table.week td.shift input { min-width: 0; width: 100%; border: none !important; background: #fff !important; color: #000 !important; font-size: min(14.5pt, calc(104pt / var(--cols, 8))); letter-spacing: -.3pt; padding: 0; border-radius: 0; font-weight: 800; opacity: 1 !important; font-style: normal; box-shadow: none; text-align: center; }
+    table.week td.shift input { min-width: 0; width: 100%; border: none !important; background: #fff !important; color: #000 !important; font-size: var(--pfs, min(14.5pt, calc(96pt / var(--cols, 8))));   /* --pfs: set per cell before printing so long times fit their column */ letter-spacing: -.3pt; padding: 0; border-radius: 0; font-weight: 800; opacity: 1 !important; font-style: normal; box-shadow: none; text-align: center; }
     table.week td.shift input.bad, table.week td.shift input.unread, table.week td.shift input.offreq, table.week td.shift input.schedoff, table.week td.shift input.p0, table.week td.shift input.p1, table.week td.shift input.p2, table.week td.shift input.p3, table.week td.shift input.p4, table.week td.shift input.has { background: #fff !important; border: none !important; color: #000 !important; }
     table.week td.shift input.bad { text-decoration: underline; }
     table.week td.shift input::placeholder { color: #000 !important; font-style: italic; font-weight: 700; opacity: 1; font-size: 10.5pt; letter-spacing: 0; }
@@ -342,7 +343,7 @@
 
 <div class="top">
   <h1>ETC Schedule Maker<svg class="stroke" viewBox="0 0 300 12" preserveAspectRatio="none"><path d="M2 8 C 60 2, 120 11, 180 6 S 260 3, 298 7" fill="none" stroke="#e5643f" stroke-width="5" stroke-linecap="round"/></svg></h1>
-  <span class="ver" title="Program version">v1.7.10</span>
+  <span class="ver" title="Program version">v1.7.11</span>
   <span class="tag">thin openings, thin closings &amp; long weeks, caught before they happen</span>
   <div class="actions" id="topActions">
     <button id="autoBtn" class="primary">✨ Auto-complete</button>
@@ -534,7 +535,7 @@
 <script>
 (function () {
   'use strict';
-  const APP_VERSION = '1.7.10';
+  const APP_VERSION = '1.7.11';
   const LS_STATE = 'schedchk.state.v4', LS_VERS = 'schedchk.versions.v4';
   const OLD_VERS = ['schedchk.versions.v3', 'schedchk.versions.v2'];
   const DOW = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -1250,6 +1251,10 @@
   $('#autoBtn').addEventListener('click', runAuto);
 
   // ---------- print ----------
+  // Before printing, size each cell's text to its own length so a long time like 10:10-7:10PM is never cut off.
+  // Column width on the sheet: letter landscape 11in minus 6mm margins (1011px) minus the 62pt date column, shared by the people.
+  window.addEventListener('beforeprint', () => { const cols = Math.max(1, S.employees.length), cw = (1011 - 83) / cols - 5; document.querySelectorAll('#week td.shift input').forEach((i) => { const len = (i.value || i.placeholder || '').length; if (!len) return; i.style.setProperty('--pfs', Math.min(14.5, 96 / cols, cw * 0.75 / (0.58 * len)).toFixed(1) + 'pt'); }); });
+  window.addEventListener('afterprint', () => { document.querySelectorAll('#week td.shift input').forEach((i) => i.style.removeProperty('--pfs')); });
   $('#printBtn').addEventListener('click', () => {
     const dates = viewDates(), rp = rangeProblems(dates);
     if (!rp.total) { window.print(); return; }
