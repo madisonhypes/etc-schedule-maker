@@ -129,9 +129,19 @@ USING THE PROGRAM
 
 • Print checks the two weeks first and lets you print anyway if you choose.
 
-• Settings (right side): staffing rules, store hours per day, the day the
-  pay week starts on, and the shift shortcuts. "Save as usual" makes the
-  first week on screen everyone's new default.
+• Settings (right side): staffing rules, store hours, the day the pay week
+  starts on, and the shift shortcuts. "Save as usual" makes the first week
+  on screen everyone's new default.
+
+• STORE HOURS BY SEASON: under Settings → Store hours there is a button for
+  each season (Winter hours, Summer hours, ...). Each season has its own
+  open and close time for every weekday and the dates it applies, the same
+  every year (for example May 1 to September 30; dates may run over New
+  Year, like November 1 to March 31). The season set to "the rest of the
+  year" covers every day no other season does. "+ Add a season" makes a
+  new one with the current times; "Copy times from ..." copies another
+  season's times in. Under each date in the schedule you can see which
+  season that day uses, and the checks use that day's hours.
 
 Each computer running the program has its own saved calendar — use Save
 and send the file if another PC needs the same one.
@@ -193,3 +203,12 @@ buttons, so a bad conversion can always be undone.
   edge; the same button, Close or Esc puts it away; showPanel() in the code). The names stay in sight while the days
   scroll: the table scrolls inside its own box. No change to saved data. app.html is edited directly now; the template
   and build.py are out of date.
+
+
+1.7.9 (2026-12-30)  STORE HOURS BY SEASON (WINTER HOURS, SUMMER HOURS)
+  Settings → Store hours now holds several seasons, each with its own weekday open/close times and the dates it
+  applies every year (a season with no dates is "the rest of the year"; the first matching season wins, and the panel
+  warns about overlaps). Every check and Auto-complete use the hours of the actual date. Under each date in the
+  schedule: the season's name. Saved data: version 10 — the hours you had become "Winter hours" (rest of the year)
+  and a "Summer hours" copy May 1 – Sep 30 on the same times, so nothing changes until you edit the summer times.
+  A copy of the old data is kept under Schedules → Backups, as with every update.
