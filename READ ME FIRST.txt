@@ -223,3 +223,10 @@ buttons, so a bad conversion can always be undone.
   The season name under each date (new in 1.7.9) made the rows too tall, so two weeks spilled onto a second sheet, and
   long times like 11:10-8:10PM were cut off at the right of their cell. Now the season name is left off the print, the
   rows are a touch shorter, and before printing each cell's text is sized to its own length so it always fits.
+
+
+Launcher (2026-12-30)  THE SCHEDULE MAKER GETS ITS OWN TASKBAR BUTTON
+  Windows had put the open Schedule Maker under the Flyer Maker's taskbar button, because Chrome tells the two apart by
+  the start and end of the file path and both ended in ...r/app.html. The Windows launcher now keeps its working copy as
+  %LocalAppData%\ETCScheduleMaker\schedule.html (an old app.html there is moved over once). Only the launcher changed;
+  computers that already have the launcher keep the old name until they get a fresh copy of the folder.
